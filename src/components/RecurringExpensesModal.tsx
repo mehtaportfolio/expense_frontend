@@ -24,7 +24,8 @@ const RECURRING_CATEGORIES = [
   'TDS',
   'Proff Tax',
   'Light Bill',
-  'Wifi'
+  'Wifi',
+  'Other'
 ];
 
 // Get last month date range

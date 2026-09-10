@@ -13,10 +13,11 @@ interface MilkTrackingModalProps {
 
 export function MilkTrackingModal({ isOpen, onClose, mode, onRequirePassword }: MilkTrackingModalProps) {
   const [milkDetails, setMilkDetails] = useState<MilkDetail[]>([]);
-  const [rate, setRate] = useState<number>(45);
+  const [rate, setRate] = useState<number>(60);
   const [loading, setLoading] = useState(false);
   const [editingRow, setEditingRow] = useState<number | null>(null);
   const [editValue, setEditValue] = useState<string>('');
+  const [fillValue, setFillValue] = useState<string>('');
 
   const getAuthHeaders = () => {
     const password = sessionStorage.getItem('auth_password');
@@ -72,73 +73,78 @@ export function MilkTrackingModal({ isOpen, onClose, mode, onRequirePassword }: 
   };
 
   const handleSave = async () => {
-    if (editingRow === null) return;
+  if (editingRow === null) return;
 
-    try {
-      const newKg = parseFloat(editValue);
-      if (isNaN(newKg)) return;
+  try {
+    const newKg = parseFloat(editValue);
+    if (isNaN(newKg)) return;
 
-      const response = await fetch(getApiUrl(`/api/milk/${editingRow}`), {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ kg: newKg }),
-      });
+    const response = await fetch(getApiUrl(`/api/milk/${editingRow}`), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify({ kg: newKg }),
+    });
 
-      if (!response.ok) {
-        throw new Error('Failed to update milk detail');
-      }
-
-      // Update local state
-      setMilkDetails(prev =>
-        prev.map(item =>
-          item.sr_no === editingRow ? { ...item, kg: newKg } : item
-        )
-      );
-
-      setEditingRow(null);
-      setEditValue('');
-    } catch (error) {
-      console.error('Error updating milk detail:', error);
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Failed to update milk detail: ${response.status} ${errText}`);
     }
-  };
+
+setMilkDetails(prev =>
+  prev.map(row =>
+    row.sr_no === editingRow
+      ? { ...row, kg: newKg }
+      : row
+  )
+);
+
+    setEditingRow(null);
+    setEditValue('');
+  } catch (error) {
+    console.error('Error updating milk detail:', error);
+  }
+};
 
   const handleCancel = () => {
     setEditingRow(null);
     setEditValue('');
   };
 
-  const handleFillZeroValues = async () => {
-    try {
-      const rowsToUpdate = milkDetails.filter(item => item.kg === 0);
-      
-      if (rowsToUpdate.length === 0) {
-        alert('No rows with 0 kg to fill');
-        return;
-      }
+const handleFillValues = async () => {
+  try {
+    const valueToFill = parseFloat(fillValue);
 
-      const response = await fetch(getApiUrl('/api/milk/fill-zero'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ kg: 0.5 }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fill zero values');
-      }
-
-      setMilkDetails(prev =>
-        prev.map(item =>
-          item.kg === 0 ? { ...item, kg: 0.5 } : item
-        )
-      );
-    } catch (error) {
-      console.error('Error filling zero values:', error);
+    if (isNaN(valueToFill)) {
+      alert('Please enter a valid number');
+      return;
     }
-  };
+
+    const response = await fetch(getApiUrl('/api/milk/fill-zero'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify({ kg: valueToFill }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Failed to fill values: ${response.status} ${errText}`);
+    }
+
+    // 🔥 IMPORTANT: re-fetch from DB
+    setLoading(true);
+await fetchMilkDetails();
+setLoading(false);
+
+  } catch (error) {
+    console.error('Error filling values:', error);
+  }
+};
 
   const totalKg = milkDetails.reduce((sum, item) => sum + item.kg, 0);
   const totalAmount = totalKg * rate;
@@ -152,13 +158,23 @@ export function MilkTrackingModal({ isOpen, onClose, mode, onRequirePassword }: 
         <div className="sticky top-0 bg-card border-b border-primary px-6 py-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-primary">Milk Tracking</h2>
           <div className="flex items-center gap-3">
-            <Button
-              onClick={handleFillZeroValues}
-              variant="primary"
-              size="sm"
-            >
-              Fill 0.5 kg
-            </Button>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                step="0.01"
+                value={fillValue}
+                onChange={(e) => setFillValue(e.target.value)}
+                className="w-20 h-8 text-sm px-2 bg-secondary border border-primary rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-primary"
+                placeholder="kg"
+              />
+              <Button
+                onClick={handleFillValues}
+                variant="primary"
+                size="sm"
+              >
+                Fill
+              </Button>
+            </div>
             <button onClick={onClose} className="text-tertiary hover:text-primary transition-colors" aria-label="Close modal">
               ✕
             </button>
@@ -170,15 +186,14 @@ export function MilkTrackingModal({ isOpen, onClose, mode, onRequirePassword }: 
           <div className="bg-secondary/50 border border-primary rounded-lg p-4">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div className="md:w-1/3">
-                <label className="block text-sm font-medium text-secondary mb-2">Rate (per kg)</label>
                 <Input
+                  label="Rate (per kg)"
                   type="number"
                   step="0.01"
                   value={rate}
                   onChange={(e) => setRate(parseFloat(e.target.value) || 0)}
-                  placeholder="0.00"
+                  placeholder="60.00"
                   className="w-full"
-                  disabled={mode === 'view'}
                 />
               </div>
               <div className="flex gap-6 md:justify-end">
@@ -220,6 +235,7 @@ export function MilkTrackingModal({ isOpen, onClose, mode, onRequirePassword }: 
                       <td className="border border-primary px-4 py-2">
                         {editingRow === detail.sr_no ? (
                           <Input
+                            label="KG"
                             type="number"
                             step="0.01"
                             value={editValue}
