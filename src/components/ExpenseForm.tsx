@@ -190,12 +190,12 @@ export function ExpenseForm({
       <Input label="Amount" type="number" step="0.01" value={formData.amount} onChange={e => setFormData(prev => ({
       ...prev,
       amount: e.target.value
-    }))} placeholder="0.00" error={errors.amount} />
+    }))} placeholder="0.00" error={errors.amount} autoFocus />
 
       <Input label="Description" value={formData.description} onChange={e => setFormData(prev => ({
       ...prev,
       description: e.target.value
-    }))} placeholder="Coffee, groceries, salary..." error={errors.description} autoFocus />
+    }))} placeholder="Coffee, groceries, salary..." error={errors.description} />
 
       <div className="flex items-end gap-3">
 

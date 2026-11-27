@@ -8,11 +8,13 @@ interface DashboardProps {
   expenses: Expense[];
   mode: 'view' | 'edit';
   onExpenseUpdate?: () => void;
+  onOpenKids?: () => void;
 }
 export function Dashboard({
   expenses,
   mode,
-  onExpenseUpdate
+  onExpenseUpdate,
+  onOpenKids
 }: DashboardProps) {
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
@@ -139,9 +141,18 @@ export function Dashboard({
 
   return <div className="space-y-6">
       <div className="text-center">
-        <div className="flex items-center justify-center gap-2 mb-2">
+        <div className="relative flex items-center justify-center gap-2 mb-2 min-h-8">
           <CalendarIcon className="w-5 h-5 text-secondary" />
           <h2 className="text-xl font-semibold text-primary">{monthName}</h2>
+          <button
+            type="button"
+            onClick={onOpenKids}
+            aria-label="Open kids total"
+            title="Open kids total"
+            className="absolute right-0 flex h-8 w-8 items-center justify-center rounded-full border border-primary bg-secondary text-sm font-bold text-primary hover:bg-tertiary focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            K
+          </button>
         </div>
         <p className="text-sm text-tertiary">
           {currentMonthData.count} transactions this month

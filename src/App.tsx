@@ -13,9 +13,10 @@ import { Dashboard } from './pages/Dashboard';
 import { Expenses } from './pages/Expenses';
 import { Analysis } from './pages/Analysis';
 import { Salary } from './pages/Salary';
+import { Kids } from './pages/Kids';
 import { getApiUrl } from './lib/api';
 
-type Page = 'dashboard' | 'expenses' | 'analysis' | 'salary';
+type Page = 'dashboard' | 'expenses' | 'analysis' | 'salary' | 'kids';
 
 function AppContent() {
   const {
@@ -194,10 +195,11 @@ function AppContent() {
 
         {/* Page Content */}
         <div className="min-h-[calc(100vh-180px)]">
-          {currentPage === 'dashboard' && <Dashboard expenses={expenses} mode={mode} onExpenseUpdate={refetch} />}
+          {currentPage === 'dashboard' && <Dashboard expenses={expenses} mode={mode} onExpenseUpdate={refetch} onOpenKids={() => setCurrentPage('kids')} />}
           {currentPage === 'expenses' && <Expenses expenses={expenses} categories={getUniqueCategories()} mode={mode} onAddExpense={addExpense} onAddExpenses={addExpenses} onUpdateExpense={updateExpense} onDeleteExpense={deleteExpense} onRequirePassword={() => setIsPasswordModalOpen(true)} />}
           {currentPage === 'analysis' && <Analysis mode={mode} />}
           {currentPage === 'salary' && mode === 'edit' && <Salary mode={mode} />}
+          {currentPage === 'kids' && <Kids mode={mode} />}
         </div>
       </div>
 

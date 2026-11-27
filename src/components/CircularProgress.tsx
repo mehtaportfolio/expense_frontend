@@ -1,4 +1,3 @@
-import React from 'react';
 interface CircularProgressProps {
   value: number;
   max: number;
@@ -6,6 +5,8 @@ interface CircularProgressProps {
   strokeWidth?: number;
   label: string;
   sublabel?: string;
+  maximumFractionDigits?: number;
+  progressColor?: 'blue' | 'orange';
 }
 export function CircularProgress({
   value,
@@ -13,17 +14,23 @@ export function CircularProgress({
   size = 200,
   strokeWidth = 12,
   label,
-  sublabel
+  sublabel,
+  maximumFractionDigits = 0,
+  progressColor = 'blue'
 }: CircularProgressProps) {
   const radius = (size - strokeWidth) / 2;
   const circumference = radius * 2 * Math.PI;
   const percentage = max > 0 ? value / max * 100 : 0;
   const offset = circumference - percentage / 100 * circumference;
+  const progressColors = {
+    blue: 'text-blue-600',
+    orange: 'text-orange-500'
+  };
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-      maximumFractionDigits: 0
+      maximumFractionDigits
     }).format(amount);
   };
   return <div className="flex flex-col items-center">
@@ -35,7 +42,7 @@ export function CircularProgress({
           {/* Background circle */}
           <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={strokeWidth} className="text-tertiary opacity-20" />
           {/* Progress circle */}
-          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="text-blue-600 transition-all duration-500" />
+          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className={`${progressColors[progressColor]} transition-all duration-500`} />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <p className="text-2xl font-bold text-primary">

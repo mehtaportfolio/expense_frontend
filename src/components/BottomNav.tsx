@@ -1,6 +1,5 @@
-import React from 'react';
 import { LayoutDashboardIcon, IndianRupeeIcon, BarChart3Icon, WalletIcon } from 'lucide-react';
-type Page = 'dashboard' | 'expenses' | 'analysis' | 'salary';
+type Page = 'dashboard' | 'expenses' | 'analysis' | 'salary' | 'kids';
 interface BottomNavProps {
   currentPage: Page;
   onPageChange: (page: Page) => void;

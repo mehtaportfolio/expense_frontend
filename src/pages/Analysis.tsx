@@ -18,6 +18,7 @@ export function Analysis({ mode }: AnalysisProps) {
   const [monthFilter, setMonthFilter] = useState((new Date().getMonth() + 1).toString());
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [selectedExpenseType, setSelectedExpenseType] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [salaryYearFilter, setSalaryYearFilter] = useState('');
   const [salaryYearInput, setSalaryYearInput] = useState('');
 
@@ -45,8 +46,14 @@ export function Analysis({ mode }: AnalysisProps) {
     setSelectedMonth(null);
   };
 
+  const handleCategoryClick = (category: string) => {
+    setSelectedCategory(category);
+    setSelectedMonth(null);
+  };
+
   const handleResetCharts = () => {
     setSelectedExpenseType(null);
+    setSelectedCategory(null);
     setYearFilter(new Date().getFullYear().toString());
     setSelectedMonth(null);
   };
@@ -104,30 +111,45 @@ export function Analysis({ mode }: AnalysisProps) {
         <TabPanel>
           {/* Expense Tab */}
           <div className="space-y-6">
-            {/* Expense Type Chart with Reset Button */}
-            <div className="bg-card p-4 rounded-lg shadow border border-primary">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-semibold text-primary">Expense Types (Click to select type)</h3>
-                {selectedExpenseType && (
-                  <button
-                    onClick={handleResetCharts}
-                    className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-md text-sm font-medium transition-colors"
-                  >
-                    Reset
-                  </button>
-                )}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Expense Type Chart */}
+              <div className="bg-card p-4 rounded-lg shadow border border-primary">
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="text-lg font-semibold text-primary">Expense Types (Click to select type)</h3>
+                  {(selectedExpenseType || selectedCategory) && (
+                    <button
+                      onClick={handleResetCharts}
+                      className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-md text-sm font-medium transition-colors"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <BarChart
+                  data={selectedExpenseType
+                    ? getExpenseTypeDataFiltered(expenses, selectedExpenseType, selectedCategory || undefined)
+                    : getExpenseTypeOverallData(expenses, selectedCategory || undefined)}
+                  onBarClick={handleExpenseTypeClick}
+                />
               </div>
-              <BarChart
-                data={selectedExpenseType ? getExpenseTypeDataFiltered(expenses, selectedExpenseType) : getExpenseTypeOverallData(expenses)}
-                onBarClick={handleExpenseTypeClick}
-              />
+
+              {/* Category Chart */}
+              <div className="bg-card p-4 rounded-lg shadow border border-primary">
+                <h3 className="text-lg font-semibold text-primary mb-4 text-center">Categories (Click to select category)</h3>
+                <BarChart
+                  data={getCategoryData(expenses, selectedExpenseType || undefined, undefined, undefined, selectedCategory || undefined)}
+                  onBarClick={handleCategoryClick}
+                />
+              </div>
             </div>
 
             {/* Selection Status */}
-            {selectedExpenseType && (
+            {(selectedExpenseType || selectedCategory) && (
               <div className="bg-blue-350 dark:bg-blue-650 p-3 rounded-md border border-blue-200 dark:border-blue-800">
                 <p className="text-sm font-medium text-primary">
-                  Selected Expense Type: <span className="font-bold">{selectedExpenseType}</span>
+                  {selectedExpenseType && <>Selected Expense Type: <span className="font-bold">{selectedExpenseType}</span></>}
+                  {selectedExpenseType && selectedCategory && <span> • </span>}
+                  {selectedCategory && <>Selected Category: <span className="font-bold">{selectedCategory}</span></>}
                   {yearFilter && <span> • Year: <span className="font-bold">{yearFilter}</span></span>}
                   {selectedMonth && <span> • Month: <span className="font-bold">{selectedMonth}</span></span>}
                 </p>
@@ -139,8 +161,8 @@ export function Analysis({ mode }: AnalysisProps) {
               {/* Year Wise Expenses Chart */}
               <div className="bg-card p-4 rounded-lg shadow border border-primary">
                 <BarChart
-                  data={selectedExpenseType ? getYearlyExpensesDataByType(expenses, selectedExpenseType) : getYearlyExpensesData(expenses)}
-                  title={selectedExpenseType ? `Yearly ${selectedExpenseType} (Click to select year)` : "Yearly Expenses (Click to select year)"}
+                  data={getYearlyExpensesDataFiltered(expenses, selectedExpenseType || undefined, selectedCategory || undefined)}
+                  title={selectedCategory ? `Yearly ${selectedCategory} (Click to select year)` : selectedExpenseType ? `Yearly ${selectedExpenseType} (Click to select year)` : "Yearly Expenses (Click to select year)"}
                   onBarClick={handleYearBarClick}
                 />
               </div>
@@ -148,8 +170,8 @@ export function Analysis({ mode }: AnalysisProps) {
               {/* Month Wise Expenses Chart */}
               <div className="bg-card p-4 rounded-lg shadow border border-primary">
                 <BarChart
-                  data={selectedExpenseType ? getMonthlyExpensesDataByType(expenses, selectedExpenseType, parseInt(yearFilter)) : getMonthlyExpensesDataAllYears(expenses)}
-                  title={selectedExpenseType ? `Monthly ${selectedExpenseType} - ${yearFilter}` : "Monthly Expenses (All Years)"}
+                  data={getMonthlyExpensesDataAllYearsFiltered(expenses, selectedExpenseType || undefined, selectedCategory || undefined, selectedExpenseType || selectedCategory ? parseInt(yearFilter) : undefined)}
+                  title={selectedCategory ? `Monthly ${selectedCategory} - ${yearFilter}` : selectedExpenseType ? `Monthly ${selectedExpenseType} - ${yearFilter}` : "Monthly Expenses (All Years)"}
                   onBarClick={handleMonthBarClick}
                 />
               </div>
@@ -160,39 +182,58 @@ export function Analysis({ mode }: AnalysisProps) {
         <TabPanel>
           {/* Yearly Expense Tab */}
           <div className="space-y-6">
-            {/* Year Wise Expenses Chart (Filter Free) */}
-            <div className="bg-card p-4 rounded-lg shadow border border-primary">
-              <BarChart
-                data={getYearlyExpensesData(expenses)}
-                title="Yearly Expenses (Click to select year)"
-                onBarClick={handleYearBarClick}
-              />
-            </div>
-
             {yearFilter && (
-              <div className="bg-blue-350 dark:bg-blue-650 p-3 rounded-md border border-blue-200 dark:border-blue-800">
+              <div className="bg-blue-350 dark:bg-blue-650 p-3 rounded-md border border-blue-200 dark:border-blue-800 flex justify-between items-center">
                 <p className="text-sm font-medium text-primary">
                   Selected Year: <span className="font-bold">{yearFilter}</span>
                   {selectedMonth && <span> • Month: <span className="font-bold">{selectedMonth}</span></span>}
+                  {selectedExpenseType && <span> • Expense Type: <span className="font-bold">{selectedExpenseType}</span></span>}
+                  {selectedCategory && <span> • Category: <span className="font-bold">{selectedCategory}</span></span>}
                 </p>
+                {(selectedMonth || selectedExpenseType || selectedCategory) && (
+                  <button
+                    onClick={handleResetCharts}
+                    className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-md text-sm font-medium transition-colors"
+                  >
+                    Reset
+                  </button>
+                )}
               </div>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* First row: year and month */}
+              <div className="bg-card p-4 rounded-lg shadow border border-primary">
+                <BarChart
+                  data={getYearlyExpensesDataFiltered(expenses, selectedExpenseType || undefined, selectedCategory || undefined)}
+                  title="Yearly Expenses (Click to select year)"
+                  onBarClick={handleYearBarClick}
+                />
+              </div>
+
               {/* Month Wise Expenses Chart */}
               <div className="bg-card p-4 rounded-lg shadow border border-primary">
                 <BarChart
-                  data={getMonthlyExpensesData(expenses, parseInt(yearFilter))}
+                  data={getMonthlyExpensesDataFiltered(expenses, parseInt(yearFilter), selectedExpenseType || undefined, selectedCategory || undefined)}
                   title="Monthly Expenses (Click to select month)"
                   onBarClick={handleMonthBarClick}
                 />
               </div>
 
-              {/* Expense Type Chart */}
+              {/* Second row: expense type and category */}
               <div className="bg-card p-4 rounded-lg shadow border border-primary">
                 <BarChart
-                  data={getExpenseTypeData(expenses, parseInt(yearFilter), selectedMonth ? parseInt(monthFilter) : undefined)}
+                  data={getExpenseTypeData(expenses, parseInt(yearFilter), selectedMonth ? parseInt(monthFilter) : undefined, selectedCategory || undefined)}
                   title={selectedMonth ? `Expense Types - ${selectedMonth} ${yearFilter}` : `Expense Types - ${yearFilter}`}
+                />
+              </div>
+
+              {/* Category Chart */}
+              <div className="bg-card p-4 rounded-lg shadow border border-primary">
+                <BarChart
+                  data={getCategoryData(expenses, selectedExpenseType || undefined, parseInt(yearFilter), selectedMonth ? parseInt(monthFilter) : undefined, selectedCategory || undefined)}
+                  title={selectedMonth ? `Categories - ${selectedMonth} ${yearFilter}` : `Categories - ${yearFilter}`}
+                  onBarClick={handleCategoryClick}
                 />
               </div>
             </div>
@@ -330,143 +371,96 @@ export function Analysis({ mode }: AnalysisProps) {
 }
 
 // Helper functions for data aggregation
-function getExpenseTypeOverallData(expenses: Expense[]) {
-  const typeMap = new Map<string, number>();
-  expenses.forEach(exp => {
-    const current = typeMap.get(exp.expense_type) || 0;
-    typeMap.set(exp.expense_type, current + exp.amount);
+interface ExpenseFilters {
+  expenseType?: string;
+  category?: string;
+  year?: number;
+  month?: number;
+}
+
+function filterExpenses(expenses: Expense[], filters: ExpenseFilters) {
+  return expenses.filter(expense => {
+    const date = new Date(expense.date);
+    return (!filters.expenseType || expense.expense_type === filters.expenseType) &&
+      (!filters.category || expense.category === filters.category) &&
+      (filters.year === undefined || date.getFullYear() === filters.year) &&
+      (filters.month === undefined || date.getMonth() + 1 === filters.month);
+  });
+}
+
+function aggregateExpenses(expenses: Expense[], getLabel: (expense: Expense) => string) {
+  const amounts = new Map<string, number>();
+  expenses.forEach(expense => {
+    amounts.set(getLabel(expense), (amounts.get(getLabel(expense)) || 0) + expense.amount);
   });
 
-  return Array.from(typeMap.entries())
-    .map(([type, amount]) => ({
-      label: type,
-      value: amount
-    }))
+  return Array.from(amounts.entries())
+    .map(([label, value]) => ({ label, value }))
     .sort((a, b) => b.value - a.value);
 }
 
-function getExpenseTypeDataFiltered(expenses: Expense[], selectedType: string) {
-  const amount = expenses
-    .filter(exp => exp.expense_type === selectedType)
-    .reduce((sum, exp) => sum + exp.amount, 0);
-
-  return [{
-    label: selectedType,
-    value: amount
-  }];
+function getExpenseTypeOverallData(expenses: Expense[], category?: string) {
+  return aggregateExpenses(filterExpenses(expenses, { category }), expense => expense.expense_type);
 }
 
-function getYearlyExpensesDataByType(expenses: Expense[], expenseType: string) {
-  const yearMap = new Map<number, number>();
-
-  expenses
-    .filter(exp => exp.expense_type === expenseType)
-    .forEach(exp => {
-      const year = new Date(exp.date).getFullYear();
-      const current = yearMap.get(year) || 0;
-      yearMap.set(year, current + exp.amount);
-    });
-
-  return Array.from(yearMap.entries())
-    .sort((a, b) => a[0] - b[0])
-    .map(([year, amount]) => ({
-      label: year.toString(),
-      value: amount
-    }));
+function getExpenseTypeDataFiltered(expenses: Expense[], selectedType: string, category?: string) {
+  return aggregateExpenses(
+    filterExpenses(expenses, { expenseType: selectedType, category }),
+    expense => expense.expense_type
+  );
 }
 
-function getMonthlyExpensesDataByType(expenses: Expense[], expenseType: string, year?: number) {
-  const monthlyData = Array.from({ length: 12 }, (_, i) => ({
-    month: new Date(0, i).toLocaleString('default', { month: 'short' }),
-    amount: 0
-  }));
-
-  expenses
-    .filter(exp => exp.expense_type === expenseType && (year === undefined || new Date(exp.date).getFullYear() === year))
-    .forEach(exp => {
-      const month = new Date(exp.date).getMonth();
-      monthlyData[month].amount += exp.amount;
-    });
-
-  return monthlyData.map(item => ({
-    label: item.month,
-    value: item.amount
-  }));
+function getCategoryData(
+  expenses: Expense[],
+  expenseType?: string,
+  year?: number,
+  month?: number,
+  category?: string
+) {
+  return aggregateExpenses(
+    filterExpenses(expenses, { expenseType, year, month, category }),
+    expense => expense.category
+  );
 }
 
-function getMonthlyExpensesDataAllYears(expenses: Expense[]) {
-  const monthlyData = Array.from({ length: 12 }, (_, i) => ({
-    month: new Date(0, i).toLocaleString('default', { month: 'short' }),
-    amount: 0
+function getYearlyExpensesDataFiltered(expenses: Expense[], expenseType?: string, category?: string) {
+  return aggregateExpenses(
+    filterExpenses(expenses, { expenseType, category }),
+    expense => new Date(expense.date).getFullYear().toString()
+  ).sort((a, b) => Number(a.label) - Number(b.label));
+}
+
+function getMonthlyExpensesDataFiltered(
+  expenses: Expense[],
+  year: number,
+  expenseType?: string,
+  category?: string
+) {
+  return getMonthlyExpensesDataAllYearsFiltered(expenses, expenseType, category, year);
+}
+
+function getMonthlyExpensesDataAllYearsFiltered(
+  expenses: Expense[],
+  expenseType?: string,
+  category?: string,
+  year?: number
+) {
+  const monthlyData = Array.from({ length: 12 }, (_, month) => ({
+    label: new Date(0, month).toLocaleString('default', { month: 'short' }),
+    value: 0
   }));
 
-  expenses.forEach(exp => {
-    const month = new Date(exp.date).getMonth();
-    monthlyData[month].amount += exp.amount;
+  filterExpenses(expenses, { expenseType, category, year }).forEach(expense => {
+    monthlyData[new Date(expense.date).getMonth()].value += expense.amount;
   });
 
-  return monthlyData.map(item => ({
-    label: item.month,
-    value: item.amount
-  }));
+  return monthlyData;
 }
 
-function getMonthlyExpensesData(expenses: Expense[], year: number) {
-  const monthlyData = Array.from({ length: 12 }, (_, i) => ({
-    month: new Date(0, i).toLocaleString('default', { month: 'short' }),
-    amount: 0
-  }));
-
-  expenses
-    .filter(exp => new Date(exp.date).getFullYear() === year)
-    .forEach(exp => {
-      const month = new Date(exp.date).getMonth();
-      monthlyData[month].amount += exp.amount;
-    });
-
-  return monthlyData.map(item => ({
-    label: item.month,
-    value: item.amount
-  }));
+function getExpenseTypeData(expenses: Expense[], year: number, month?: number, category?: string) {
+  return aggregateExpenses(
+    filterExpenses(expenses, { year, month, category }),
+    expense => expense.expense_type
+  );
 }
-
-function getExpenseTypeData(expenses: Expense[], year: number, month?: number) {
-  const filteredExpenses = expenses.filter(exp => {
-    const expDate = new Date(exp.date);
-    return expDate.getFullYear() === year &&
-           (month === undefined || expDate.getMonth() + 1 === month);
-  });
-
-  const typeMap = new Map<string, number>();
-  filteredExpenses.forEach(exp => {
-    const current = typeMap.get(exp.expense_type) || 0;
-    typeMap.set(exp.expense_type, current + exp.amount);
-  });
-
-  return Array.from(typeMap.entries())
-    .map(([type, amount]) => ({
-      label: type,
-      value: amount
-    }))
-    .sort((a, b) => b.value - a.value);
-}
-
-function getYearlyExpensesData(expenses: Expense[]) {
-  const yearMap = new Map<number, number>();
-
-  expenses.forEach(exp => {
-    const year = new Date(exp.date).getFullYear();
-    const current = yearMap.get(year) || 0;
-    yearMap.set(year, current + exp.amount);
-  });
-
-  return Array.from(yearMap.entries())
-    .sort((a, b) => a[0] - b[0])
-    .map(([year, amount]) => ({
-      label: year.toString(),
-      value: amount
-    }));
-}
-
-
 
