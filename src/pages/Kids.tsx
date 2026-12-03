@@ -46,7 +46,8 @@ export function Kids({ mode }: KidsProps) {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [personNames, setPersonNames] = useState<string[]>([]);
   const [personNamesError, setPersonNamesError] = useState<string | null>(null);
-  const [filterDate, setFilterDate] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [personQuery, setPersonQuery] = useState('');
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<KidsTransaction[]>([]);
@@ -64,19 +65,18 @@ export function Kids({ mode }: KidsProps) {
   const [date, setDate] = useState(getTodayDate);
   const [amount, setAmount] = useState('');
   const [summaryLoading, setSummaryLoading] = useState(true);
-  const now = new Date();
-  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const monthName = now.toLocaleDateString('en-IN', {
-    month: 'long',
-    year: 'numeric'
-  });
-  const hasFilters = Boolean(filterDate || selectedPerson);
+  const hasFilters = Boolean(fromDate || toDate || selectedPerson);
 
   const fetchSummary = useCallback(async () => {
     try {
       setSummaryLoading(true);
       setSummaryError(null);
-      const response = await fetch(getApiUrl(`/api/kids/summary?month=${monthKey}`));
+      const params = new URLSearchParams();
+      if (fromDate) params.set('from_date', fromDate);
+      if (toDate) params.set('to_date', toDate);
+      if (selectedPerson) params.set('person_name', selectedPerson);
+      const query = params.toString();
+      const response = await fetch(getApiUrl(`/api/kids/summary${query ? `?${query}` : ''}`));
       const data = await response.json();
 
       if (!response.ok) {
@@ -89,7 +89,7 @@ export function Kids({ mode }: KidsProps) {
     } finally {
       setSummaryLoading(false);
     }
-  }, [monthKey]);
+  }, [fromDate, selectedPerson, toDate]);
 
   const fetchPersonNames = useCallback(async () => {
     try {
@@ -109,11 +109,14 @@ export function Kids({ mode }: KidsProps) {
 
   useEffect(() => {
     fetchSummary();
-    fetchPersonNames();
-  }, [fetchPersonNames, fetchSummary]);
+  }, [fetchSummary]);
 
   useEffect(() => {
-    if (!filterDate && !selectedPerson) {
+    fetchPersonNames();
+  }, [fetchPersonNames]);
+
+  useEffect(() => {
+    if (!fromDate && !toDate && !selectedPerson) {
       setTransactions([]);
       setTransactionsError(null);
       setTransactionsLoading(false);
@@ -122,7 +125,8 @@ export function Kids({ mode }: KidsProps) {
 
     const controller = new AbortController();
     const params = new URLSearchParams();
-    if (filterDate) params.set('date', filterDate);
+    if (fromDate) params.set('from_date', fromDate);
+    if (toDate) params.set('to_date', toDate);
     if (selectedPerson) params.set('person_name', selectedPerson);
 
     const fetchTransactions = async () => {
@@ -153,7 +157,7 @@ export function Kids({ mode }: KidsProps) {
 
     fetchTransactions();
     return () => controller.abort();
-  }, [filterDate, selectedPerson, refreshKey]);
+  }, [fromDate, selectedPerson, toDate, refreshKey]);
 
   const filteredPersonNames = useMemo(() => {
     const query = personQuery.trim().toLocaleLowerCase();
@@ -278,7 +282,9 @@ export function Kids({ mode }: KidsProps) {
             <PlusIcon className="w-9 h-9" strokeWidth={3} />
           </Button>
         </div>
-        <p className="text-center text-sm text-tertiary">{monthName}</p>
+        <p className="text-center text-sm text-tertiary">
+          {hasFilters ? 'Filtered total' : 'All-time total'}
+        </p>
       </div>
 
       {summaryError ? (
@@ -286,7 +292,7 @@ export function Kids({ mode }: KidsProps) {
           <AlertCircleIcon className="w-5 h-5" />
           <p>{summaryError}</p>
         </div>
-      ) : summaryLoading && !summary ? (
+      ) : summaryLoading ? (
         <div className="flex justify-center py-8">
           <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" role="status" aria-label="Loading kids transactions" />
         </div>
@@ -297,7 +303,7 @@ export function Kids({ mode }: KidsProps) {
             max={summary.amount > 0 ? summary.amount * 1.2 : 100000}
             size={240}
             strokeWidth={16}
-            label={`Kids' Total for ${monthName}`}
+            label={hasFilters ? 'Filtered Total' : "Kids' Total"}
             sublabel={`${summary.count} transactions`}
             maximumFractionDigits={2}
             progressColor="orange"
@@ -306,34 +312,44 @@ export function Kids({ mode }: KidsProps) {
       ) : null}
 
       <section className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Filter by date"
+            label="From date"
             type="date"
-            value={filterDate}
-            onChange={event => setFilterDate(event.target.value)}
+            value={fromDate}
+            max={toDate || undefined}
+            onChange={event => setFromDate(event.target.value)}
+            className="min-w-0 px-2"
           />
-          <div>
-            <Input
-              label="Filter by person"
-              value={personQuery}
-              list="kids-person-name-suggestions"
-              autoComplete="off"
-              onChange={event => {
-                const value = event.target.value;
-                setPersonQuery(value);
-                const selected = personNames.find(name => name.toLocaleLowerCase() === value.trim().toLocaleLowerCase());
-                setSelectedPerson(selected || null);
-              }}
-            />
-            <datalist id="kids-person-name-suggestions">
-              {filteredPersonNames.map(name => <option key={name} value={name} />)}
-            </datalist>
-            {personNamesError && <p role="alert" className="mt-1 text-sm text-red-500">{personNamesError}</p>}
-            {personQuery.trim() && !selectedPerson && (
-              <p className="mt-1 text-xs text-tertiary">Select a suggested name to filter entries.</p>
-            )}
-          </div>
+          <Input
+            label="To date"
+            type="date"
+            value={toDate}
+            min={fromDate || undefined}
+            onChange={event => setToDate(event.target.value)}
+            className="min-w-0 px-2"
+          />
+        </div>
+        <div>
+          <Input
+            label="Filter by person"
+            value={personQuery}
+            list="kids-person-name-suggestions"
+            autoComplete="off"
+            onChange={event => {
+              const value = event.target.value;
+              setPersonQuery(value);
+              const selected = personNames.find(name => name.toLocaleLowerCase() === value.trim().toLocaleLowerCase());
+              setSelectedPerson(selected || null);
+            }}
+          />
+          <datalist id="kids-person-name-suggestions">
+            {filteredPersonNames.map(name => <option key={name} value={name} />)}
+          </datalist>
+          {personNamesError && <p role="alert" className="mt-1 text-sm text-red-500">{personNamesError}</p>}
+          {personQuery.trim() && !selectedPerson && (
+            <p className="mt-1 text-xs text-tertiary">Select a suggested name to filter entries.</p>
+          )}
         </div>
 
         {hasFilters && (
